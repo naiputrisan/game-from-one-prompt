@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scene 2 — the agent writes the code</title>
+<style>
+  html,body{margin:0;padding:0;background:#0e0b16;width:1920px;height:1080px;overflow:hidden;
+    font-family:"DejaVu Sans Mono",monospace}
+  .win{position:absolute;top:48px;left:64px;width:1792px;height:984px;background:#1b1622;
+    border:2px solid #3a3244;border-radius:20px;overflow:hidden}
+  .bar{height:72px;background:#241d2e;display:flex;align-items:center;padding:0 28px;gap:14px}
+  .dot{width:22px;height:22px;border-radius:50%}
+  .fname{color:#e8e8f0;font-size:28px;margin-left:16px}
+  .right{margin-left:auto;color:#ff8ac2;font-size:26px;font-weight:700}
+  #code{height:912px;overflow:hidden;padding:24px 32px;font-size:25px;line-height:1.5;color:#e8e8f0;white-space:pre}
+  #code .ln{display:inline-block;width:64px;color:#5b5266;text-align:right;margin-right:24px;user-select:none}
+  .k{color:#c792ea}.s{color:#a8e6a1}.c{color:#7a7a8a}.n{color:#f78c6c}
+  .toast{position:absolute;right:96px;bottom:88px;background:#1faa59;color:#fff;font-family:"DejaVu Sans",sans-serif;
+    font-size:32px;font-weight:700;padding:20px 32px;border-radius:16px;opacity:0}
+  .cursor{display:inline-block;width:14px;height:30px;background:#ff5db1;vertical-align:-4px}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar">
+    <div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div>
+    <div class="fname">star-hop.html</div><div class="right">agent · writing code</div>
+  </div>
+  <div id="code"></div>
+</div>
+<div class="toast" id="toast">✓ star-hop.html — game built</div>
+<script>
+let SRC = '';
+window.__ready = false;
+fetch('star-hop.html').then(r => r.text()).then(t => { SRC = t; window.__ready = true; });
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function hi(line){
+  return esc(line).replace(/(\/\/[^\n]*)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\b(const|let|var|function|return|if|else|for|while|new|of|in|true|false|null|this|window|document|Math)\b|(\b\d+(?:\.\d+)?\b)/g,
+    (m, com, str, kw, num) => com ? `<span class="c">${m}</span>` : str ? `<span class="s">${m}</span>` : kw ? `<span class="k">${m}</span>` : `<span class="n">${m}</span>`);
+}
+window.render = function (t) {
+  if (!SRC) return;
+  const n = Math.min(SRC.length, Math.floor(t * 0.75));
+  const text = SRC.slice(0, n);
+  const lines = text.split('\n');
+  let html = '';
+  for (let i = 0; i < lines.length; i++) html += `<span class="ln">${i + 1}</span>${hi(lines[i])}\n`;
+  const el = document.getElementById('code');
+  el.innerHTML = html + '<span class="cursor"></span>';
+  el.scrollTop = el.scrollHeight;
+  document.getElementById('toast').style.opacity = n >= SRC.length ? '1' : '0';
+};
+window.__srcLen = () => SRC.length;
+</script>
+</body>
+</html>

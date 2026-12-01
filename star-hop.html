@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Star Hop — a one-button game</title>
+<style>
+  html,body{margin:0;padding:0;background:#0e0b16;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="game" width="1920" height="1080"></canvas>
+<script>
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+const W = 1920, H = 1080, GROUND = 920;
+const params = new URLSearchParams(location.search);
+const MANUAL = params.get('manual') === '1';
+let auto = params.get('autoplay') === '1';
+
+// ---- state ----
+let score = 0, distance = 0, speed = 8, tick = 0;
+let dead = false, deadTick = 0, restartFlash = 0;
+const star = { x: 420, y: GROUND, vy: 0, onGround: true, rot: 0 };
+let spikes = [];
+let clouds = [];
+for (let i = 0; i < 7; i++)
+  clouds.push({ x: Math.random() * W, y: 60 + Math.random() * 260, s: 0.6 + Math.random() * 0.9, v: 0.4 + Math.random() * 0.7 });
+let nextSpawn = 1400;
+
+function spawnSpike(x) {
+  const h = 90 + Math.random() * 45;
+  const dbl = Math.random() < 0.3;
+  spikes.push({ x, w: 70, h });
+  if (dbl) spikes.push({ x: x + 78, w: 70, h: h * 0.9 });
+}
+
+function jump() {
+  if (dead) { reset(); return; }
+  if (star.onGround) { star.vy = -24; star.onGround = false; }
+}
+
+function reset() {
+  score = 0; distance = 0; speed = 8;
+  dead = false; spikes = []; nextSpawn = 1400;
+  star.y = GROUND; star.vy = 0; star.onGround = true; star.rot = 0;
+}
+
+function step() {
+  tick++;
+  // clouds drift
+  for (const c of clouds) { c.x -= c.v; if (c.x < -220) { c.x = W + 120; c.y = 60 + Math.random() * 260; } }
+  if (dead) {
+    deadTick++;
+    star.rot += 0.06;
+    if (star.y < GROUND) { star.vy += 1.1; star.y += star.vy; if (star.y > GROUND) star.y = GROUND; }
+    return;
+  }
+  distance += speed;
+  score = Math.floor(distance / 50);
+  speed = Math.min(8 + score * 0.015, 17);
+  // spawn
+  nextSpawn -= speed;
+  if (nextSpawn <= 0) { spawnSpike(W + 60); nextSpawn = 650 + Math.random() * 450; }
+  // move spikes
+  for (const s of spikes) s.x -= speed;
+  spikes = spikes.filter(s => s.x + s.w > -80);
+  // star physics
+  star.vy += 1.1; star.y += star.vy;
+  if (star.y >= GROUND) { star.y = GROUND; star.vy = 0; star.onGround = true; }
+  else star.onGround = false;
+  star.rot = star.onGround ? Math.sin(tick * 0.08) * 0.06 : Math.max(-0.25, Math.min(0.35, star.vy * 0.012));
+  // autoplay: jump when the whole spike cluster ahead fits inside one jump's arc
+  if (auto && star.onGround) {
+    let nearest = null;
+    for (const s of spikes) if (s.x + s.w > star.x - 60 && (nearest === null || s.x < nearest.x)) nearest = s;
+    if (nearest) {
+      let clusterFar = nearest.x + nearest.w;
+      for (const s of spikes) if (s.x >= nearest.x && s.x <= nearest.x + 160) clusterFar = Math.max(clusterFar, s.x + s.w);
+      const d = nearest.x - star.x;
+      // jump so the whole cluster passes under the star while it is high:
+      // the star stays above spike tops for ~ticks 5..38 of its jump
+      if (d > 30 && clusterFar - star.x < 34 * speed - 46) jump();
+    }
+  }
+  // collision: star's body circle (visual centre is 52px above its feet) vs spike
+  for (const s of spikes) {
+    const cx = Math.max(s.x + 8, Math.min(star.x, s.x + s.w - 8));
+    const cy = Math.max(GROUND - s.h + 14, Math.min(star.y - 52, GROUND));
+    const dx = star.x - cx, dy = (star.y - 52) - cy;
+    if (dx * dx + dy * dy < 46 * 46) { dead = true; deadTick = 0; star.vy = -13; break; }
+  }
+}
+
+function drawStar(x, y, r, rot) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const ang = -Math.PI / 2 + i * Math.PI / 5;
+    const rr = i % 2 === 0 ? r : r * 0.45;
+    ctx[i === 0 ? 'moveTo' : 'lineTo'](Math.cos(ang) * rr, Math.sin(ang) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd23e'; ctx.fill();
+  ctx.lineWidth = 7; ctx.strokeStyle = '#e8890c'; ctx.stroke();
+  // face
+  ctx.fillStyle = '#191419';
+  ctx.beginPath(); ctx.arc(-14, -6, 6, 0, 7); ctx.arc(14, -6, 6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 8, 12, 0.15 * Math.PI, 0.85 * Math.PI); ctx.lineWidth = 5; ctx.strokeStyle = '#191419'; ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpike(s) {
+  ctx.beginPath();
+  ctx.moveTo(s.x, GROUND);
+  ctx.lineTo(s.x + s.w / 2, GROUND - s.h);
+  ctx.lineTo(s.x + s.w, GROUND);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, GROUND - s.h, 0, GROUND);
+  g.addColorStop(0, '#c41c83'); g.addColorStop(1, '#7a0e50');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#191419'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(s.x + s.w / 2, GROUND - s.h, 7, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+}
+
+function render() {
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#7ec8f7'); sky.addColorStop(0.62, '#cfeefb'); sky.addColorStop(1, '#fff3c4');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // sun
+  ctx.beginPath(); ctx.arc(1650, 170, 95, 0, 7); ctx.fillStyle = '#ffd23e'; ctx.fill();
+  ctx.lineWidth = 8; ctx.strokeStyle = '#e8890c'; ctx.stroke();
+  // clouds
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  for (const c of clouds) {
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, 110 * c.s, 42 * c.s, 0, 0, 7);
+    ctx.ellipse(c.x + 70 * c.s, c.y + 12 * c.s, 80 * c.s, 34 * c.s, 0, 0, 7);
+    ctx.ellipse(c.x - 70 * c.s, c.y + 12 * c.s, 80 * c.s, 34 * c.s, 0, 0, 7);
+    ctx.fill();
+  }
+  // hills
+  ctx.fillStyle = '#8fd07a';
+  ctx.beginPath(); ctx.moveTo(0, GROUND);
+  for (let x = 0; x <= W; x += 40) ctx.lineTo(x, GROUND - 60 - Math.sin((x + tick * 1.2) * 0.003) * 55);
+  ctx.lineTo(W, GROUND); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5db35a';
+  ctx.beginPath(); ctx.moveTo(0, GROUND);
+  for (let x = 0; x <= W; x += 40) ctx.lineTo(x, GROUND - 18 - Math.sin((x + tick * 2.4) * 0.005) * 26);
+  ctx.lineTo(W, GROUND); ctx.closePath(); ctx.fill();
+  // ground
+  ctx.fillStyle = '#3f7d3a'; ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.fillStyle = '#57a047'; ctx.fillRect(0, GROUND, W, 16);
+  ctx.fillStyle = '#2c5c28';
+  for (let x = (tick * speed) % 90; x < W; x += 90) ctx.fillRect(W - x, GROUND + 46, 34, 8);
+  // spikes
+  for (const s of spikes) drawSpike(s);
+  // star
+  drawStar(star.x, star.y - 52, 58, star.rot);
+  // HUD
+  ctx.textAlign = 'left';
+  ctx.font = '900 64px "DejaVu Sans", sans-serif';
+  ctx.fillStyle = '#191419';
+  ctx.fillText('★ STAR HOP', 48, 96);
+  ctx.textAlign = 'center';
+  ctx.font = '900 120px "DejaVu Sans", sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#191419'; ctx.lineWidth = 10;
+  const label = String(score);
+  ctx.strokeText(label, W / 2, 190); ctx.fillText(label, W / 2, 190);
+  ctx.font = '700 34px "DejaVu Sans", sans-serif';
+  ctx.fillStyle = '#191419';
+  ctx.fillText(dead ? '' : 'SPACE  or  CLICK  to jump', W / 2, 1020);
+  if (dead) {
+    ctx.fillStyle = 'rgba(25,20,25,0.55)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(W / 2 - 430, 300, 860, 420, 36); ctx.fill();
+    ctx.fillStyle = '#c41c83'; ctx.textAlign = 'center';
+    ctx.font = '900 96px "DejaVu Sans", sans-serif';
+    ctx.fillText('GAME OVER', W / 2, 440);
+    ctx.fillStyle = '#191419';
+    ctx.font = '700 56px "DejaVu Sans", sans-serif';
+    ctx.fillText('Score: ' + score, W / 2, 540);
+    ctx.font = '700 40px "DejaVu Sans", sans-serif';
+    ctx.fillText('press SPACE to hop again', W / 2, 640);
+  }
+}
+
+// live mode (normal browser play)
+if (!MANUAL) {
+  (function loop() { step(); render(); requestAnimationFrame(loop); })();
+} else {
+  render(); // first frame
+}
+window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); jump(); } });
+window.addEventListener('pointerdown', jump);
+window.__step = function (n) { for (let i = 0; i < (n || 1); i++) step(); render(); };
+window.__state = function () { return { score, dead, speed, tick, spikes: spikes.length }; };
+window.__press = jump;
+window.__setAuto = function (v) { auto = !!v; };
+window.__reset = reset;
+window.__debug = function () { return { score, dead, speed, tick, starY: star.y, starOnGround: star.onGround, spikes: spikes.map(s => ({ x: Math.round(s.x), w: s.w, h: Math.round(s.h) })) }; };
+</script>
+</body>
+</html>

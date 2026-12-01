@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scene 1 — the prompt</title>
+<style>
+  html,body{margin:0;padding:0;background:#191419;width:1920px;height:1080px;overflow:hidden;
+    font-family:"DejaVu Sans",sans-serif;color:#fff}
+  .top{position:absolute;top:64px;left:96px;right:96px;display:flex;justify-content:space-between;align-items:center}
+  .brand{font-size:44px;font-weight:900;letter-spacing:1px}
+  .brand b{color:#ff5db1}
+  .tag{font-size:30px;font-weight:700;color:#c9c2cc;letter-spacing:6px}
+  h1{position:absolute;top:175px;left:96px;font-size:100px;margin:0;font-weight:900;white-space:nowrap}
+  h1 span{color:#ff5db1}
+  .bubble{position:absolute;top:360px;left:96px;width:1500px;background:#2b2330;border:2px solid #4a3f52;
+    border-radius:28px;padding:40px 56px;font-size:42px;line-height:1.55;color:#f2edf4;min-height:360px}
+  .bubble .who{font-size:28px;color:#ff8ac2;font-weight:700;margin-bottom:18px;letter-spacing:2px}
+  .cursor{display:inline-block;width:22px;height:52px;background:#ff5db1;vertical-align:-8px;margin-left:6px}
+  .foot{position:absolute;bottom:72px;left:96px;font-size:34px;color:#9d93a3}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand">make<b>.</b>fun</div><div class="tag">ONE PROMPT</div></div>
+<h1>It starts with <span>one prompt.</span></h1>
+<div class="bubble"><div class="who">YOU → AGENT</div><span id="typed"></span><span class="cursor" id="cur"></span></div>
+<div class="foot" id="foot" style="opacity:0">The whole brief. Nothing else. Now watch it build.</div>
+<script>
+const PROMPT = "Build a tiny one-button browser game called Star Hop: a cute star hops over magenta spikes — press SPACE or click to jump, score rises with distance, speed keeps increasing, game over on hit, restart with one key. Single self-contained HTML file, bright cheerful colours, big score display.";
+window.render = function (t) {
+  const n = Math.min(PROMPT.length, Math.floor(t / 26));
+  document.getElementById('typed').textContent = PROMPT.slice(0, n);
+  document.getElementById('cur').style.visibility = (Math.floor(t / 500) % 2 === 0) ? 'visible' : 'hidden';
+  document.getElementById('foot').style.opacity = n >= PROMPT.length ? '1' : '0';
+};
+window.__prompt = PROMPT;
+render(0);
+</script>
+</body>
+</html>
